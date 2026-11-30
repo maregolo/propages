@@ -1,7 +1,8 @@
 // Public rep page: propages.pro/<slug>
 //
 // Layout follows the "Full rep page" boards: Billboard hero → links → lead
-// form → reviews → footer, in the rep's theme pack. The owner gets edit mode
+// form → reviews → footer, in the rep's theme pack, styled to the "Print"
+// direction (Rep Page Redesign canvas, B2). The owner gets edit mode
 // (click a block to edit it), a share panel with a real QR code, and a theme
 // switcher, all in app chrome.
 //
@@ -44,7 +45,7 @@ function PageHead({ rep, defaults, blocks }) {
       {rep.photo_url && <meta property="og:image" content={rep.photo_url} />}
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-      <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..800&display=swap" rel="stylesheet" />
+      <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400..800&display=swap" rel="stylesheet" />
     </Head>
   );
 }
@@ -164,6 +165,7 @@ function BlockPage({ initialRep }) {
       <style>{themeToCSS(theme)}</style>
 
       <div className="rp" data-mode={mode}>
+        <div className="rp-stripe" aria-hidden="true"><span /><span /><span /></div>
         {isOwner && (
           <OwnerBar
             slug={rep.slug}

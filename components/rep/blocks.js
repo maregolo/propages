@@ -88,7 +88,8 @@ const BADGES = { pro: 'ProPages Pro', verified: 'Verified', certified: 'Certifie
 export function HeroBlock({ block, rep, defaults, editMode, isOwner, hasForm }) {
   const d = block.data || {};
   const name = rep.name || d.name || '';
-  const role = [rep.title || d.title, rep.city || d.city].filter(Boolean).join(' · ');
+  const role = rep.title || d.title || '';
+  const city = rep.city || d.city || '';
   const photo = d.photo_url || rep.photo_url;
   const ownHeadline = String(d.headline || '').trim();
   const headline = ownHeadline || defaults.headline;
@@ -106,6 +107,7 @@ export function HeroBlock({ block, rep, defaults, editMode, isOwner, hasForm }) 
           ? <img src={photo} alt={name} className="rp-avatar" />
           : <span className="rp-avatar rp-avatar--initials" aria-hidden="true">{initialsOf(name)}</span>}
         <div className="rp-id-text">
+          {city && <span className="rp-city">{city}</span>}
           <span className="rp-name">{name}</span>
           {role && <span className="rp-role">{role}</span>}
           {badge && <span className="rp-badge"><RepIcon name="shield" size={14} />{badge}</span>}
@@ -382,7 +384,7 @@ function LeadForm({ repId, repName, cfg, formId, preview }) {
     <form onSubmit={handleSubmit} noValidate style={{ display: 'contents' }}>
       {cfg.question && cfg.options.length > 0 && (
         <fieldset className="rp-fieldset">
-          <legend className="rp-legend">{cfg.question}</legend>
+          <legend className="rp-legend rp-step">{cfg.question}</legend>
           <div className="rp-opts">
             {cfg.options.map((opt, i) => (
               <label key={i} className={`rp-opt${answer === opt ? ' is-on' : ''}`} htmlFor={id(`opt${i}`)}>
@@ -394,13 +396,13 @@ function LeadForm({ repId, repName, cfg, formId, preview }) {
         </fieldset>
       )}
       <div className="rp-field">
-        <label className="rp-label" htmlFor={id('name')}>Your name</label>
+        <label className="rp-label rp-step" htmlFor={id('name')}>Your name</label>
         <input className="rp-input" id={id('name')} type="text" autoComplete="name" placeholder={cfg.namePlaceholder} value={name} onChange={e => setName(e.target.value)} />
       </div>
       {cfg.methods.length > 1 && (
         <fieldset className="rp-fieldset">
-          <legend className="rp-legend">How should {firstName(repName) || 'they'} reach you?</legend>
-          <div className="rp-methods">
+          <legend className="rp-legend rp-step">How should {firstName(repName) || 'they'} reach you?</legend>
+          <div className="rp-methods" style={{ '--cols': cfg.methods.length <= 4 ? cfg.methods.length : 3 }}>
             {cfg.methods.map(key => (
               <label key={key} className={`rp-method${method === key ? ' is-on' : ''}`} htmlFor={id(`m-${key}`)}>
                 <input id={id(`m-${key}`)} type="radio" name={id('method')} checked={method === key} onChange={() => pick(key)} />
@@ -412,7 +414,7 @@ function LeadForm({ repId, repName, cfg, formId, preview }) {
         </fieldset>
       )}
       <div className="rp-field">
-        <label className="rp-label" htmlFor={id('contact')}>{m.field}</label>
+        <label className={`rp-label${cfg.methods.length > 1 ? '' : ' rp-step'}`} htmlFor={id('contact')}>{m.field}</label>
         <input className="rp-input" id={id('contact')} type={inputType} autoComplete={autoComplete}
           autoCapitalize={method === 'instagram' || method === 'email' ? 'none' : undefined}
           inputMode={inputType === 'tel' ? 'tel' : undefined}
