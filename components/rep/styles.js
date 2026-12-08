@@ -69,13 +69,15 @@ export const REP_STYLES = `
 
   /* ── Links ── */
   .rp-links { display: flex; flex-direction: column; gap: 10px; }
-  .rp-chips { display: grid; gap: 8px; margin-bottom: 6px; }
-  .rp-chip { min-height: 46px; padding: 0 8px; border-radius: 0; border: var(--rp-rule); background: var(--pp-surface);
-    color: var(--pp-text); text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 7px;
-    font-size: 15px; font-weight: 600; white-space: nowrap; min-width: 0; transition: background .15s ease; }
+  /* Social profiles stack one per row (Dec 2026), lighter than the link rows below. */
+  .rp-chips { display: flex; flex-direction: column; gap: 8px; margin-bottom: 6px; }
+  .rp-chip { min-height: 52px; padding: 0 14px 0 16px; border-radius: 0; border: var(--rp-rule); background: var(--pp-surface);
+    color: var(--pp-text); text-decoration: none; display: flex; align-items: center; gap: 12px;
+    font-size: 16px; font-weight: 600; white-space: nowrap; min-width: 0; transition: background .15s ease; }
   .rp-chip:hover { background: var(--pp-accent-soft); }
   .rp-chip > span:first-child { color: var(--pp-icon); display: flex; }
-  .rp-chip > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+  .rp-chip > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .rp-chip > svg { color: var(--pp-text-2); }
   .rp-link { display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 12px 16px 12px 12px; border-radius: 0; background: var(--pp-surface);
     border: var(--rp-rule); text-decoration: none; color: var(--pp-text); transition: transform .12s ease, box-shadow .12s ease; }
   .rp-link:hover { transform: translate(-2px, -2px); box-shadow: 4px 4px 0 var(--pp-accent); }

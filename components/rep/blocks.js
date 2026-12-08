@@ -142,17 +142,17 @@ export function HeroBlock({ block, rep, defaults, editMode, isOwner, hasForm }) 
 function LinkList({ links, onClick }) {
   const social = links.filter(l => isSocialProfile(l.url));
   const rows = links.filter(l => !isSocialProfile(l.url));
-  const cols = Math.min(Math.max(social.length, 1), 3);
   return (
     <>
       {social.length > 0 && (
-        <div className="rp-chips" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+        <div className="rp-chips">
           {social.map((l, i) => {
             const p = socialPlatform(l.url);
             return (
               <a key={i} href={l.url} className="rp-chip" onClick={() => onClick?.(l)} rel="noopener">
                 <span><BrandIcon platform={p} /></span>
                 <span>{BRAND_LABELS[p] || l.title}</span>
+                <RepIcon name="chevronRight" size={18} />
               </a>
             );
           })}
