@@ -5,8 +5,9 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabase';
-import { THEMES } from '../../lib/themes';
+import { THEMES, getTheme } from '../../lib/themes';
 import { SITE_URL, DOMAIN } from '../../lib/site';
+import { pageUrl, shareMessages, offerPhrase } from '../../lib/share';
 import ThemeCard from '../site/ThemeCard';
 import RepIcon from './RepIcon';
 import { generateId } from '../../lib/repBlocks';
@@ -43,50 +44,185 @@ function useCopy(text) {
   return [copied, copy];
 }
 
-// ── Share panel: link + scannable QR ─────────────────────────────────────────
+// ── Share kit: link, QR, leave-behind card, ready-to-send messages ───────────
 
-function SharePanel({ slug }) {
-  const url = `${SITE_URL}/${slug}`;
+const QR_COLORS = { dark: '#0D1117', light: '#FFFFFF' };
+
+function saveDataUrl(data, filename) {
+  const a = document.createElement('a');
+  a.href = data;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+// Shrink a line until it fits.
+function fitFont(ctx, text, weight, size, maxWidth, min = 24) {
+  let s = size;
+  do { ctx.font = `${weight} ${s}px Jost, sans-serif`; s -= 2; } while (ctx.measureText(text).width > maxWidth && s >= min);
+}
+
+// A printable 3.5 × 2 in card at 300 dpi (1050 × 600): name, role, city,
+// "Scan to see my page", QR, and the address, with the theme's accent stripe.
+async function drawLeaveBehind({ rep, url, offer, themeKey }) {
+  const v = getTheme(themeKey).vars;
+  const ink = '#0D1117';
+  const W = 1050, H = 600;
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  // Jost is already loaded on the page; don't wait long if it isn't.
+  const fonts = Promise.all([document.fonts.load('700 64px Jost'), document.fonts.load('500 28px Jost')]).catch(() => {});
+  await Promise.race([fonts, new Promise(r => setTimeout(r, 1500))]);
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = v['--pp-accent']; ctx.fillRect(0, 0, W * 0.6, 22);
+  ctx.fillStyle = v['--pp-accent-2']; ctx.fillRect(W * 0.6, 0, W * 0.2, 22);
+  ctx.fillStyle = ink; ctx.fillRect(W * 0.8, 0, W * 0.2, 22);
+
+  const left = 64, textW = 500;
+  let y = 104;
+  ctx.textBaseline = 'alphabetic';
+  if (rep.city) {
+    ctx.fillStyle = '#4A5568';
+    fitFont(ctx, rep.city.toUpperCase(), 500, 24, textW);
+    ctx.fillText(rep.city.toUpperCase(), left, y);
+    y += 70;
+  } else {
+    y += 30;
+  }
+  ctx.fillStyle = ink;
+  fitFont(ctx, rep.name || '', 700, 64, textW, 36);
+  ctx.fillText(rep.name || '', left, y);
+  y += 46;
+  if (rep.title) {
+    ctx.fillStyle = '#4A5568';
+    fitFont(ctx, rep.title, 500, 30, textW, 20);
+    ctx.fillText(rep.title, left, y);
+    y += 20;
+  }
+  ctx.fillStyle = ink;
+  ctx.fillRect(left, y + 22, 90, 5);
+  y += 82;
+  fitFont(ctx, 'Scan to see my page', 700, 32, textW);
+  ctx.fillText('Scan to see my page', left, y);
+  if (offer) {
+    const line = `and request ${offer}`;
+    ctx.fillStyle = '#4A5568';
+    fitFont(ctx, line, 500, 26, textW, 18);
+    ctx.fillText(line, left, y + 40);
+  }
+  ctx.fillStyle = ink;
+  const addr = url.replace(/^https?:\/\//, '');
+  fitFont(ctx, addr, 700, 30, textW, 18);
+  ctx.fillText(addr, left, H - 56);
+
+  const QR = await import('qrcode');
+  const qr = await loadImage(await QR.toDataURL(url, { width: 380, margin: 1, errorCorrectionLevel: 'M', color: QR_COLORS }));
+  const qx = W - 64 - 380, qy = (H - 380) / 2 + 12;
+  ctx.fillStyle = ink;
+  ctx.fillRect(qx - 6, qy - 6, 392, 392);
+  ctx.drawImage(qr, qx, qy, 380, 380);
+
+  return canvas.toDataURL('image/png');
+}
+
+function MessageCard({ msg, canText }) {
+  const [copied, copy] = useCopy(msg.text);
+  return (
+    <div className="ow-msg">
+      <span className="ow-msg-label">{msg.label}</span>
+      <p className="ow-msg-text">{msg.text}</p>
+      {msg.note && <span className="ow-hint">{msg.note}</span>}
+      <div className="ow-msg-actions">
+        <button type="button" className="ow-chipbtn" onClick={copy}>
+          <RepIcon name={copied ? 'check' : 'copy'} size={16} />{copied ? 'Copied' : 'Copy'}
+        </button>
+        {canText && msg.key !== 'bio' && (
+          <a className="ow-chipbtn" href={`sms:?&body=${encodeURIComponent(msg.text)}`}><RepIcon name="chat" size={16} />Text it</a>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SharePanel({ rep, defaults, blocks, themeKey }) {
+  const slug = rep.slug;
+  const url = pageUrl(slug);
   const [svg, setSvg] = useState('');
   const [copied, copy] = useCopy(url);
+  const [cardBusy, setCardBusy] = useState(false);
   const canShare = typeof navigator !== 'undefined' && !!navigator.share;
+  const [canText] = useState(() => typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0);
+
+  const hero = blocks.find(b => b.type === 'hero')?.data || {};
+  const form = blocks.find(b => b.type === 'lead_capture' && b.visible !== false)?.data?.lead_capture?.form || {};
+  const formLabel = form.label || defaults.form?.label;
+  const messages = shareMessages({ rep, defaults, hero, formLabel });
+  const offer = offerPhrase(formLabel);
 
   useEffect(() => {
     let live = true;
-    import('qrcode').then(QR => QR.toString(url, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#0D1117', light: '#FFFFFF' } }))
+    import('qrcode').then(QR => QR.toString(url, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: QR_COLORS }))
       .then(s => { if (live) setSvg(s); })
       .catch(() => {});
     return () => { live = false; };
   }, [url]);
 
-  async function download() {
+  async function downloadQr() {
     const QR = await import('qrcode');
-    const data = await QR.toDataURL(url, { width: 1200, margin: 2, errorCorrectionLevel: 'M', color: { dark: '#0D1117', light: '#FFFFFF' } });
-    const a = document.createElement('a');
-    a.href = data;
-    a.download = `propages-${slug}-qr.png`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    saveDataUrl(await QR.toDataURL(url, { width: 1200, margin: 2, errorCorrectionLevel: 'M', color: QR_COLORS }), `propages-${slug}-qr.png`);
+  }
+
+  async function downloadCard() {
+    setCardBusy(true);
+    try { saveDataUrl(await drawLeaveBehind({ rep, url, offer, themeKey }), `propages-${slug}-card.png`); }
+    finally { setCardBusy(false); }
   }
 
   return (
     <div className="ow-panel">
       <h2 className="ow-panel-title">Share your page</h2>
-      {/* Generated by the qrcode library from our own URL. */}
-      <div className="ow-qr" role="img" aria-label={`QR code for ${DOMAIN}/${slug}`} dangerouslySetInnerHTML={{ __html: svg }} />
-      <span className="ow-hint" style={{ textAlign: 'center' }}>Print it on leave-behinds and door hangers. Scans open your page.</span>
+
       <div className="ow-url"><RepIcon name="link" size={18} />{DOMAIN}/{slug}</div>
       <div className="ow-actions">
         <button type="button" className="ow-btn ow-btn--primary" onClick={copy}>
           <RepIcon name={copied ? 'check' : 'copy'} size={18} />{copied ? 'Copied' : 'Copy link'}
         </button>
-        <button type="button" className="ow-btn ow-btn--line" onClick={download}><RepIcon name="download" size={18} />QR image</button>
         {canShare && (
-          <button type="button" className="ow-btn ow-btn--line" onClick={() => navigator.share({ title: 'My ProPage', url }).catch(() => {})}>
+          <button type="button" className="ow-btn ow-btn--line" onClick={() => navigator.share({ title: [rep.name, rep.title].filter(Boolean).join(' · '), url }).catch(() => {})}>
             <RepIcon name="share" size={18} />Share
           </button>
         )}
+      </div>
+      <span className="ow-hint">Texts and posts show a preview with your photo, name and headline.</span>
+
+      <div className="ow-group">
+        <span className="ow-group-title">Print</span>
+        {/* Generated by the qrcode library from our own URL. */}
+        <div className="ow-qr" role="img" aria-label={`QR code for ${DOMAIN}/${slug}`} dangerouslySetInnerHTML={{ __html: svg }} />
+        <span className="ow-hint" style={{ textAlign: 'center' }}>Scans open your page. The card is business-card size (3.5 × 2 in) with your name and QR.</span>
+        <div className="ow-actions">
+          <button type="button" className="ow-btn ow-btn--line" onClick={downloadQr}><RepIcon name="download" size={18} />QR image</button>
+          <button type="button" className="ow-btn ow-btn--line" onClick={downloadCard} disabled={cardBusy}><RepIcon name="card" size={18} />{cardBusy ? 'Making…' : 'Card'}</button>
+        </div>
+      </div>
+
+      <div className="ow-group">
+        <span className="ow-group-title">Ready-to-send messages</span>
+        <span className="ow-hint" style={{ marginTop: -4 }}>Copy one, tweak it if you like, and send it from your phone.</span>
+        {messages.map(m => <MessageCard key={m.key} msg={m} canText={canText} />)}
       </div>
     </div>
   );
@@ -108,7 +244,7 @@ function ThemePanel({ current, onSelect }) {
 
 // ── Menu (fab when viewing, top bar when editing) ────────────────────────────
 
-export function OwnerBar({ slug, editMode, onToggleEdit, canUndo, onUndo, currentTheme, onThemeSelect }) {
+export function OwnerBar({ rep, defaults, blocks, editMode, onToggleEdit, canUndo, onUndo, currentTheme, onThemeSelect }) {
   const [open, setOpen] = useState(false);
   const [panel, setPanel] = useState(null);
   const ref = useRef(null);
@@ -120,7 +256,7 @@ export function OwnerBar({ slug, editMode, onToggleEdit, canUndo, onUndo, curren
       {panel && (
         <button type="button" className="ow-menu-item" onClick={() => setPanel(null)}><RepIcon name="arrowLeft" size={20} />Back</button>
       )}
-      {panel === 'share' && <SharePanel slug={slug} />}
+      {panel === 'share' && <SharePanel rep={rep} defaults={defaults} blocks={blocks} themeKey={currentTheme} />}
       {panel === 'theme' && <ThemePanel current={currentTheme} onSelect={onThemeSelect} />}
       {!panel && (
         <>
@@ -130,7 +266,7 @@ export function OwnerBar({ slug, editMode, onToggleEdit, canUndo, onUndo, curren
             </button>
           )}
           <button type="button" className="ow-menu-item" onClick={() => setPanel('share')}>
-            <RepIcon name="qr" size={20} /><span>Share &amp; QR code<small>Link, printable QR, share sheet</small></span>
+            <RepIcon name="qr" size={20} /><span>Share &amp; QR code<small>Link, QR, card, ready-to-send texts</small></span>
           </button>
           <button type="button" className="ow-menu-item" onClick={() => setPanel('theme')}>
             <RepIcon name="palette" size={20} /><span>Theme<small>{THEMES[currentTheme]?.label || 'Slate'}</small></span>

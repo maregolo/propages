@@ -12,6 +12,7 @@ import Logo from '../Logo';
 import RepIcon, { BrandIcon, linkIconName } from './RepIcon';
 import { BRAND_LABELS, BRAND_PATHS } from './brandPaths';
 import { CONTACT_METHODS, SUGGESTED_METHODS, cleanHandle, validateContact, messageButtons } from '../../lib/contact';
+import { visitorShareUrl } from '../../lib/share';
 import {
   cleanLinks, cleanStats, cleanTestimonials, firstName, initialsOf,
   isSocialProfile, socialPlatform,
@@ -573,6 +574,52 @@ export function SocialFeedBlock({ block, editMode }) {
           </a>
         );
       })}
+    </section>
+  );
+}
+
+// ── Save & share (every page, above the footer) ──────────────────────────────
+// "Save contact" opens /api/vcard/<slug> (Add to Contacts on iPhone, a .vcf on
+// Android). "Share" opens the phone's share sheet, or copies the link on
+// desktops. Shared links carry ?via=share so forwarded visits can be counted.
+
+export function SaveShare({ rep, isOwner, editMode }) {
+  const [copied, setCopied] = useState(false);
+  const who = firstName(rep.name);
+
+  function log(type, label) {
+    if (!isOwner) logBlockEvent(rep.id, null, 'page', type, label);
+  }
+
+  async function share() {
+    const url = visitorShareUrl(rep.slug);
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({ title: [rep.name, rep.title].filter(Boolean).join(' · '), url });
+        log('share', 'sheet');
+      } catch { /* closed the sheet */ }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+      log('share', 'copy');
+    } catch { /* clipboard blocked */ }
+  }
+
+  return (
+    <section className="rp-keep" aria-labelledby="keep-h">
+      <h2 className="rp-keep-h" id="keep-h">Keep {who || 'their'}{who ? '’s' : ''} info handy</h2>
+      <div className="rp-keep-btns">
+        <a href={`/api/vcard/${encodeURIComponent(rep.slug)}`} className="rp-keep-btn" onClick={() => log('contact_save')}
+          tabIndex={editMode ? -1 : undefined}>
+          <RepIcon name="userPlus" size={20} />Save contact
+        </a>
+        <button type="button" className="rp-keep-btn" onClick={share} tabIndex={editMode ? -1 : undefined}>
+          <RepIcon name={copied ? 'check' : 'share'} size={20} /><span aria-live="polite">{copied ? 'Link copied' : 'Share page'}</span>
+        </button>
+      </div>
     </section>
   );
 }

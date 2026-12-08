@@ -164,6 +164,18 @@ export const REP_STYLES = `
   .rp-carousel img { flex-shrink: 0; width: 220px; height: 220px; object-fit: cover; border: var(--rp-rule); box-sizing: border-box; scroll-snap-align: start; }
   .rp-block-stack { display: flex; flex-direction: column; gap: 14px; }
 
+  /* ── Save & share ── */
+  .rp-keep { display: flex; flex-direction: column; gap: 14px; }
+  .rp-keep-h { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--pp-text-2); }
+  .rp-keep-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-left: 2px; }
+  .rp-keep-btn { min-height: 58px; margin-left: -2px; padding: 0 12px; border: var(--rp-rule); border-radius: 0; background: var(--pp-surface);
+    color: var(--pp-text); font-family: var(--pp-font); font-size: 16px; font-weight: 600; text-decoration: none; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background .15s ease; }
+  .rp-keep-btn > svg { color: var(--pp-icon); }
+  .rp-keep-btn:hover { background: var(--pp-accent-soft); }
+  .rp-keep-btn:active { background: var(--pp-accent); color: var(--pp-accent-text); }
+  .rp-keep-btn:active > svg { color: inherit; }
+
   /* ── Footer ── */
   .rp-footer { margin: 0 -24px; padding: 28px 24px 44px; border-top: var(--rp-rule); display: flex; flex-direction: column; align-items: center; gap: 16px; }
   .rp-footer-cta { min-height: 48px; padding: 0 20px; border: var(--rp-rule); text-decoration: none; color: var(--pp-text);
@@ -307,6 +319,16 @@ export const REP_STYLES = `
   .ow-url { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: 12px; background: var(--site-dark-2); font-size: 15px; font-weight: 600; word-break: break-all; }
   .ow-panel .ow-actions { flex-wrap: wrap; }
   .ow-panel .ow-btn { flex: 1 1 140px; }
+  .ow-panel .ow-group { gap: 12px; }
+  .ow-group .ow-actions .ow-btn { flex: 1 1 0; min-width: 0; padding: 0 12px; }
+  .ow-msg { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: var(--site-dark); }
+  .ow-msg-label { font-size: 13px; font-weight: 700; color: var(--site-on-dark); }
+  .ow-msg-text { margin: 0; font-size: 14px; line-height: 1.5; color: var(--site-on-dark-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ow-msg-actions { display: flex; gap: 8px; }
+  .ow-chipbtn { min-height: 36px; padding: 0 12px; border-radius: 9999px; border: 1.5px solid rgba(238,241,244,0.35); background: transparent;
+    color: var(--site-on-dark); font-family: var(--site-font); font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 6px; }
+  .ow-chipbtn:hover { border-color: var(--site-mint); color: var(--site-mint); }
   .ow-themes { display: flex; flex-direction: column; gap: 10px; }
 
   /* Toast + welcome */

@@ -20,11 +20,11 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { RESERVED_SLUGS } from '../lib/site';
 import { getTheme, themeToCSS, DEFAULT_THEME, THEMES } from '../lib/themes';
-import { SITE_URL } from '../lib/site';
 import { getDefaults } from '../lib/repDefaults';
+import { pageUrl, previewImageUrl } from '../lib/share';
 import { normalizeBlocks, cleanLinks } from '../lib/repBlocks';
 import { PUBLIC_REP_COLUMNS as PUBLIC_FIELDS } from '../lib/repColumns';
-import { renderBlock, RepFooter } from '../components/rep/blocks';
+import { renderBlock, RepFooter, SaveShare, logBlockEvent } from '../components/rep/blocks';
 import { renderEditor } from '../components/rep/editors';
 import { OwnerBar, BlockBar, AddBlock, LiveToast, WelcomeBanner, BLOCK_LABELS } from '../components/rep/owner';
 import { REP_STYLES } from '../components/rep/styles';
@@ -33,16 +33,28 @@ function PageHead({ rep, defaults, blocks }) {
   const hero = blocks.find(b => b.type === 'hero')?.data || {};
   const description = hero.pitch || defaults.pitch;
   const title = `${rep.name || 'ProPages'}${rep.title ? ` · ${rep.title}` : ''}`;
+  const url = pageUrl(rep.slug);
+  const image = previewImageUrl(rep, hero);
+  const imageAlt = `${rep.name || 'ProPages'}${rep.city ? `, ${rep.city}` : ''}: ${String(hero.headline || defaults.headline || '').trim()}`;
   return (
     <Head>
       <title>{title}</title>
       <meta name="viewport" content="width=device-width, initial-scale=1" />
       <meta name="description" content={description} />
+      <link rel="canonical" href={url} />
+      <meta property="og:site_name" content="ProPages" />
       <meta property="og:title" content={title} />
       <meta property="og:description" content={description} />
-      <meta property="og:url" content={`${SITE_URL}/${rep.slug}`} />
+      <meta property="og:url" content={url} />
       <meta property="og:type" content="profile" />
-      {rep.photo_url && <meta property="og:image" content={rep.photo_url} />}
+      <meta property="og:image" content={image} />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+      <meta property="og:image:alt" content={imageAlt} />
+      <meta name="twitter:card" content="summary_large_image" />
+      <meta name="twitter:title" content={title} />
+      <meta name="twitter:description" content={description} />
+      <meta name="twitter:image" content={image} />
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
       <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400..800&display=swap" rel="stylesheet" />
@@ -80,9 +92,17 @@ function BlockPage({ initialRep }) {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session || session.user.id !== initialRep.auth_id) return;
-      setIsOwner(true);
       const params = new URLSearchParams(window.location.search);
+      const owner = !!session && session.user.id === initialRep.auth_id;
+      // A visit from a link someone forwarded with the page's Share button.
+      if (params.get('via') === 'share') {
+        if (!owner) logBlockEvent(initialRep.id, null, 'page', 'share_visit');
+        params.delete('via');
+        const rest = params.toString();
+        window.history.replaceState({}, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
+      }
+      if (!owner) return;
+      setIsOwner(true);
       if (params.get('edit') === 'true') setEditMode(true);
       if (params.get('new') === 'true') {
         setToastVisible(true);
@@ -92,7 +112,7 @@ function BlockPage({ initialRep }) {
       }
       if (params.has('edit') || params.has('new')) window.history.replaceState({}, '', window.location.pathname);
     });
-  }, [initialRep.auth_id, initialRep.slug]);
+  }, [initialRep.auth_id, initialRep.slug, initialRep.id]);
 
   async function saveBlocks(next) {
     const before = blocks;
@@ -168,7 +188,9 @@ function BlockPage({ initialRep }) {
         <div className="rp-stripe" aria-hidden="true"><span /><span /><span /></div>
         {isOwner && (
           <OwnerBar
-            slug={rep.slug}
+            rep={rep}
+            defaults={defaults}
+            blocks={blocks}
             editMode={editMode}
             onToggleEdit={toggleEdit}
             canUndo={!!previousBlocks}
@@ -229,6 +251,10 @@ function BlockPage({ initialRep }) {
               </div>
             );
           })}
+
+          {editing
+            ? <div inert><SaveShare rep={rep} isOwner editMode /></div>
+            : <SaveShare rep={rep} isOwner={isOwner} />}
 
           <RepFooter slug={rep.slug} mode={mode} />
         </main>
