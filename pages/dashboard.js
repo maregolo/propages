@@ -22,6 +22,7 @@ export default function Dashboard() {
   const [weeklyViewCount, setWeeklyViewCount] = useState(0);
   const [topLink, setTopLink] = useState(null);
   const [dmTaps, setDmTaps] = useState([]);
+  const [shareStats, setShareStats] = useState(null);
   const [copied, setCopied] = useState(false);
   const [now, setNow] = useState(0);
 
@@ -42,12 +43,13 @@ export default function Dashboard() {
 
       const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
-      const [{ data: leadsData }, { count: totalViews }, { count: weeklyViews }, { data: clickRows }, { data: dmRows }] = await Promise.all([
+      const [{ data: leadsData }, { count: totalViews }, { count: weeklyViews }, { data: clickRows }, { data: dmRows }, { data: shareRows }] = await Promise.all([
         supabase.from('leads').select('*').eq('rep_id', profile.id).order('created_at', { ascending: false }),
         supabase.from('page_views').select('*', { count: 'exact', head: true }).eq('rep_id', profile.id),
         supabase.from('page_views').select('*', { count: 'exact', head: true }).eq('rep_id', profile.id).gte('viewed_at', weekAgo),
         supabase.from('block_events').select('label').eq('rep_id', profile.id).eq('event_type', 'link_click'),
         supabase.from('block_events').select('label').eq('rep_id', profile.id).eq('event_type', 'dm_click').gte('created_at', weekAgo),
+        supabase.from('block_events').select('event_type').eq('rep_id', profile.id).in('event_type', ['share', 'contact_save', 'share_visit']).gte('created_at', weekAgo),
       ]);
 
       setLeads(leadsData || []);
@@ -64,6 +66,10 @@ export default function Dashboard() {
       const dm = {};
       (dmRows || []).forEach(r => { if (r.label) dm[r.label] = (dm[r.label] || 0) + 1; });
       setDmTaps(Object.entries(dm).sort((a, b) => b[1] - a[1]));
+
+      const sh = { share: 0, contact_save: 0, share_visit: 0 };
+      (shareRows || []).forEach(r => { sh[r.event_type] = (sh[r.event_type] || 0) + 1; });
+      setShareStats(sh);
 
       setNow(Date.now());
       setLoading(false);
@@ -135,6 +141,15 @@ export default function Dashboard() {
             </div>
 
             {topLink && <p className="dash-note">Top link: <strong>{topLink}</strong></p>}
+            {shareStats && (shareStats.share + shareStats.contact_save + shareStats.share_visit) > 0 && (
+              <p className="dash-note">
+                Sharing this week: {[
+                  [shareStats.share, 'share', 'shares'],
+                  [shareStats.share_visit, 'visit from a shared link', 'visits from shared links'],
+                  [shareStats.contact_save, 'contact save', 'contact saves'],
+                ].filter(([n]) => n > 0).map(([n, one, many], i) => <span key={one}>{i > 0 && ' · '}<strong>{n} {n === 1 ? one : many}</strong></span>)}
+              </p>
+            )}
             {dmTaps.length > 0 && (
               <p className="dash-note">
                 Message taps this week: {dmTaps.map(([ch, n], i) => <span key={ch}>{i > 0 && ' · '}<strong>{DM_LABELS[ch] || ch} {n}</strong></span>)}
