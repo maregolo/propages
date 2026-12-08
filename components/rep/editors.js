@@ -9,7 +9,7 @@ import { supabase } from '../../lib/supabase';
 import { US_STATES, formatLocation, parseLocation } from '../../lib/location';
 import RepIcon, { LINK_ICON_CHOICES, linkIconName } from './RepIcon';
 import { formConfig } from './blocks';
-import { cleanLinks, cleanStats, cleanTestimonials, normalizeUrl } from '../../lib/repBlocks';
+import { cleanLinks, cleanStats, cleanTestimonials, normalizeUrl, profileLayout, profileSize } from '../../lib/repBlocks';
 import { uploadImage, ImageError } from '../../lib/imageUpload';
 import { CONTACT_METHODS, digits, messageSources } from '../../lib/contact';
 
@@ -40,40 +40,39 @@ function Field({ label, hint, optional, children }) {
 
 const trim = (s) => String(s ?? '').trim();
 
-// ── Hero ─────────────────────────────────────────────────────────────────────
+// ── Profile ──────────────────────────────────────────────────────────────────
 
-export function HeroEditor({ block, rep, defaults, onSave, onCancel, onRepPatch }) {
+function Segmented({ label, value, options, onChange }) {
+  return (
+    <div className="ow-field">
+      <span className="ow-label">{label}</span>
+      <div className="ow-seg" role="radiogroup" aria-label={label}>
+        {options.map(([v, text, icon]) => (
+          <button key={v} type="button" role="radio" aria-checked={value === v}
+            className={`ow-seg-btn${value === v ? ' is-on' : ''}`} onClick={() => onChange(v)}>
+            {icon && <RepIcon name={icon} size={18} />}{text}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function ProfileEditor({ block, rep, onSave, onCancel, onRepPatch }) {
   const d = block.data || {};
   const [name, setName] = useState(rep.name || '');
   const [title, setTitle] = useState(rep.title || '');
   const [city, setCity] = useState(() => parseLocation(rep.city).city);
   const [usState, setUsState] = useState(() => parseLocation(rep.city).state);
   const [photo, setPhoto] = useState(null);
-  const [headline, setHeadline] = useState(d.headline || '');
-  const [highlight, setHighlight] = useState(d.highlight || '');
-  const [pitch, setPitch] = useState(d.pitch || '');
-  const [cta, setCta] = useState(d.cta || '');
-  const [ctaSub, setCtaSub] = useState(d.ctaSub || '');
-  const [stats, setStats] = useState(() => {
-    const own = cleanStats(d.stats);
-    return [0, 1, 2].map(i => own[i] || { number: '', label: '' });
-  });
+  const [layout, setLayout] = useState(profileLayout(d));
+  const [size, setSize] = useState(profileSize(d));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-
-  const setStat = (i, k, v) => setStats(prev => prev.map((s, idx) => (idx === i ? { ...s, [k]: v } : s)));
 
   async function handleSave() {
     setError('');
     if (!trim(name)) { setError('Add your name.'); return; }
-    const hl = trim(highlight);
-    if (hl && trim(headline) && !trim(headline).includes(hl)) {
-      setError('The highlighted words need to appear exactly as they do in your headline.');
-      return;
-    }
-    const half = stats.find(s => !!trim(s.number) !== !!trim(s.label));
-    if (half) { setError('Each proof number needs both a number and a label.'); return; }
-
     setSaving(true);
     const patch = { name: trim(name), title: trim(title), city: formatLocation(city, usState) };
     if (photo) {
@@ -89,18 +88,14 @@ export function HeroEditor({ block, rep, defaults, onSave, onCancel, onRepPatch 
     if (repErr) { setSaving(false); setError('Something went wrong. Please try again.'); return; }
     onRepPatch?.(patch);
 
-    const next = { ...d };
+    const next = { ...d, layout, size };
     delete next.name; delete next.title; delete next.city; delete next.industry;
     if (patch.photo_url) next.photo_url = patch.photo_url;
-    const set = (k, v) => { if (trim(v)) next[k] = trim(v); else delete next[k]; };
-    set('headline', headline); set('pitch', pitch); set('cta', cta); set('ctaSub', ctaSub);
-    if (trim(headline) && hl) next.highlight = hl; else delete next.highlight;
-    next.stats = cleanStats(stats).map(s => ({ number: trim(s.number), label: trim(s.label) }));
     onSave(next);
   }
 
   return (
-    <Shell title="Hero" note="The first thing visitors see. Leave a field blank to use the suggested wording shown in it."
+    <Shell title="Profile" note="Your photo, name and title. Put Links right under it for a classic link-in-bio page."
       error={error} saving={saving} onSave={handleSave} onCancel={onCancel}>
       <div className="ow-group">
         <span className="ow-group-title">You</span>
@@ -117,6 +112,56 @@ export function HeroEditor({ block, rep, defaults, onSave, onCancel, onRepPatch 
           <input className="ow-input" type="file" accept="image/*" onChange={e => setPhoto(e.target.files?.[0] || null)} style={{ paddingTop: 12 }} />
         </Field>
       </div>
+      <div className="ow-group">
+        <span className="ow-group-title">Look</span>
+        <Segmented label="Layout" value={layout} onChange={setLayout}
+          options={[['row', 'Side by side', 'profileRow'], ['stack', 'Centered', 'profileStack']]} />
+        <Segmented label="Size" value={size} onChange={setSize}
+          options={[['large', 'Large'], ['medium', 'Medium'], ['small', 'Small']]} />
+      </div>
+    </Shell>
+  );
+}
+
+// ── Hero ─────────────────────────────────────────────────────────────────────
+
+export function HeroEditor({ block, defaults, onSave, onCancel }) {
+  const d = block.data || {};
+  const [headline, setHeadline] = useState(d.headline || '');
+  const [highlight, setHighlight] = useState(d.highlight || '');
+  const [pitch, setPitch] = useState(d.pitch || '');
+  const [cta, setCta] = useState(d.cta || '');
+  const [ctaSub, setCtaSub] = useState(d.ctaSub || '');
+  const [stats, setStats] = useState(() => {
+    const own = cleanStats(d.stats);
+    return [0, 1, 2].map(i => own[i] || { number: '', label: '' });
+  });
+  const [error, setError] = useState('');
+
+  const setStat = (i, k, v) => setStats(prev => prev.map((s, idx) => (idx === i ? { ...s, [k]: v } : s)));
+
+  function handleSave() {
+    setError('');
+    const hl = trim(highlight);
+    if (hl && trim(headline) && !trim(headline).includes(hl)) {
+      setError('The highlighted words need to appear exactly as they do in your headline.');
+      return;
+    }
+    const half = stats.find(s => !!trim(s.number) !== !!trim(s.label));
+    if (half) { setError('Each proof number needs both a number and a label.'); return; }
+
+    const next = { ...d };
+    delete next.name; delete next.title; delete next.city; delete next.industry;
+    const set = (k, v) => { if (trim(v)) next[k] = trim(v); else delete next[k]; };
+    set('headline', headline); set('pitch', pitch); set('cta', cta); set('ctaSub', ctaSub);
+    if (trim(headline) && hl) next.highlight = hl; else delete next.highlight;
+    next.stats = cleanStats(stats).map(s => ({ number: trim(s.number), label: trim(s.label) }));
+    onSave(next);
+  }
+
+  return (
+    <Shell title="Hero" note="Your headline, pitch and button. Leave a field blank to use the suggested wording shown in it."
+      error={error} onSave={handleSave} onCancel={onCancel}>
       <div className="ow-group">
         <span className="ow-group-title">Pitch</span>
         <Field label="Headline"><textarea className="ow-input" rows={2} value={headline} onChange={e => setHeadline(e.target.value)} placeholder={defaults.headline} style={{ minHeight: 72 }} /></Field>
@@ -526,6 +571,7 @@ export function SocialFeedEditor({ block, onSave, onCancel }) {
 export function renderEditor(block, ctx) {
   const props = { block, ...ctx };
   switch (block.type) {
+    case 'profile':      return <ProfileEditor {...props} />;
     case 'hero':         return <HeroEditor {...props} />;
     case 'links':        return <LinksEditor {...props} />;
     case 'lead_capture': return <LeadCaptureEditor {...props} />;

@@ -13,7 +13,7 @@ import RepIcon from './RepIcon';
 import { generateId } from '../../lib/repBlocks';
 
 export const BLOCK_LABELS = {
-  hero: 'Hero', links: 'Links', lead_capture: 'Lead form', testimonials: 'Reviews',
+  profile: 'Profile', hero: 'Hero', links: 'Links', lead_capture: 'Lead form', testimonials: 'Reviews',
   text: 'Text', video: 'Video', portfolio: 'Portfolio', social_feed: 'Social posts',
 };
 
@@ -325,7 +325,8 @@ export function BlockBar({ type, hidden, isFirst, isLast, onToggleVisible, onMov
 
 const BLOCK_TYPES = [
   { category: 'Show who you are', items: [
-    { type: 'hero', icon: 'hero', label: 'Hero', desc: 'Name, photo, headline and button', single: true },
+    { type: 'profile', icon: 'profileRow', label: 'Profile', desc: 'Photo, name, title and city', single: true },
+    { type: 'hero', icon: 'hero', label: 'Hero', desc: 'Headline, pitch, button and proof numbers', single: true },
     { type: 'text', icon: 'text', label: 'Text', desc: 'A heading and a paragraph' },
     { type: 'portfolio', icon: 'grid', label: 'Portfolio', desc: 'Photos of your work' },
   ]},

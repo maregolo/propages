@@ -7,7 +7,7 @@
 
 import { supabase } from '../../../lib/supabase';
 import { PUBLIC_REP_COLUMNS } from '../../../lib/repColumns';
-import { normalizeBlocks } from '../../../lib/repBlocks';
+import { normalizeBlocks, pagePhoto } from '../../../lib/repBlocks';
 import { buildVCard, vcardFilename } from '../../../lib/share';
 
 const MAX_PHOTO_BYTES = 400 * 1024; // profile photos are resized to 800px JPEGs (~100 KB)
@@ -39,7 +39,7 @@ export default async function handler(req, res) {
   if (error || !rep) return res.status(404).end();
 
   const blocks = normalizeBlocks(rep.blocks);
-  const photo = await loadPhoto(blocks.find(b => b.type === 'hero')?.data?.photo_url || rep.photo_url);
+  const photo = await loadPhoto(pagePhoto(blocks, rep));
   const card = buildVCard(rep, blocks, photo);
 
   res.setHeader('Content-Type', 'text/vcard; charset=utf-8');

@@ -15,7 +15,7 @@ import { CONTACT_METHODS, SUGGESTED_METHODS, cleanHandle, validateContact, messa
 import { visitorShareUrl } from '../../lib/share';
 import {
   cleanLinks, cleanStats, cleanTestimonials, firstName, initialsOf,
-  isSocialProfile, socialPlatform,
+  isSocialProfile, socialPlatform, profileLayout, profileSize,
 } from '../../lib/repBlocks';
 
 // Fire-and-forget insert into block_events. Raw fetch with keepalive so the
@@ -86,12 +86,34 @@ function StatStrip({ stats }) {
 
 const BADGES = { pro: 'ProPages Pro', verified: 'Verified', certified: 'Certified' };
 
-export function HeroBlock({ block, rep, defaults, editMode, isOwner, hasForm }) {
+// ── Profile (photo, name, title, city, badge) ────────────────────────────────
+
+export function ProfileBlock({ block, rep }) {
   const d = block.data || {};
   const name = rep.name || d.name || '';
   const role = rep.title || d.title || '';
   const city = rep.city || d.city || '';
   const photo = d.photo_url || rep.photo_url;
+  const badge = BADGES[rep.badge_tier];
+  return (
+    <section className={`rp-profile rp-profile--${profileLayout(d)} rp-profile--${profileSize(d)}`} aria-label="Profile">
+      {photo
+        ? <img src={photo} alt={name} className="rp-avatar" />
+        : <span className="rp-avatar rp-avatar--initials" aria-hidden="true">{initialsOf(name)}</span>}
+      <div className="rp-id-text">
+        {city && <span className="rp-city">{city}</span>}
+        <span className="rp-name">{name}</span>
+        {role && <span className="rp-role">{role}</span>}
+        {badge && <span className="rp-badge"><RepIcon name="shield" size={14} />{badge}</span>}
+      </div>
+    </section>
+  );
+}
+
+// ── Hero (headline, pitch, button, proof numbers) ────────────────────────────
+
+export function HeroBlock({ block, rep, defaults, editMode, isOwner, hasForm }) {
+  const d = block.data || {};
   const ownHeadline = String(d.headline || '').trim();
   const headline = ownHeadline || defaults.headline;
   const highlight = ownHeadline ? d.highlight : defaults.highlight;
@@ -99,21 +121,9 @@ export function HeroBlock({ block, rep, defaults, editMode, isOwner, hasForm }) 
   const cta = noArrow(d.cta || defaults.cta);
   const ctaSub = d.ctaSub || defaults.ctaSub;
   const stats = cleanStats(d.stats);
-  const badge = BADGES[rep.badge_tier];
 
   return (
     <section className="rp-hero" aria-label="Introduction">
-      <div className="rp-id">
-        {photo
-          ? <img src={photo} alt={name} className="rp-avatar" />
-          : <span className="rp-avatar rp-avatar--initials" aria-hidden="true">{initialsOf(name)}</span>}
-        <div className="rp-id-text">
-          {city && <span className="rp-city">{city}</span>}
-          <span className="rp-name">{name}</span>
-          {role && <span className="rp-role">{role}</span>}
-          {badge && <span className="rp-badge"><RepIcon name="shield" size={14} />{badge}</span>}
-        </div>
-      </div>
       <Headline text={headline} highlight={highlight} />
       {pitch && <p className="rp-pitch">{pitch}</p>}
       {hasForm && (
@@ -641,6 +651,7 @@ export function renderBlock(block, ctx) {
   if (block.visible === false && !ctx.editMode) return null;
   const props = { block, ...ctx };
   switch (block.type) {
+    case 'profile':      return <ProfileBlock {...props} />;
     case 'hero':         return <HeroBlock {...props} />;
     case 'links':        return <LinksBlock {...props} />;
     case 'lead_capture': return <LeadCaptureBlock {...props} />;
