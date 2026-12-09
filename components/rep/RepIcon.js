@@ -5,7 +5,7 @@
 // each one the industry defaults and setup ever wrote to a line icon. New links
 // store the icon name itself (e.g. "calendar").
 
-import { BRAND_PATHS } from './brandPaths';
+import { BRAND_PATHS, BRAND_VIEWBOX } from './brandPaths';
 import { socialPlatform } from '../../lib/repBlocks';
 
 const LINE = {
@@ -119,9 +119,9 @@ export default function RepIcon({ name, size = 22, strokeWidth = 2, style, class
 // Filled platform logo, or a line fallback (LinkedIn, unknown platforms).
 export function BrandIcon({ platform, size = 18 }) {
   const d = BRAND_PATHS[platform];
-  if (!d) return <RepIcon name={platform === 'linkedin' ? 'briefcase' : 'globe'} size={size} />;
+  if (!d) return <RepIcon name="globe" size={size} />;
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" width={size} height={size} fill="currentColor" style={{ flexShrink: 0 }}>
+    <svg aria-hidden="true" viewBox={BRAND_VIEWBOX[platform] || '0 0 24 24'} width={size} height={size} fill="currentColor" style={{ flexShrink: 0 }}>
       <path d={d} />
     </svg>
   );
