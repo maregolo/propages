@@ -12,7 +12,7 @@
 import { ImageResponse } from 'next/og';
 import { getTheme } from '../../../lib/themes';
 import { getDefaults } from '../../../lib/repDefaults';
-import { normalizeBlocks, initialsOf } from '../../../lib/repBlocks';
+import { normalizeBlocks, initialsOf, pagePhoto } from '../../../lib/repBlocks';
 import { DOMAIN, SITE_URL } from '../../../lib/site';
 
 export const config = { runtime: 'edge' };
@@ -73,7 +73,7 @@ export default async function handler(req) {
   const defaults = getDefaults(rep.industry);
   const headline = clip(String(hero.headline || '').trim() || defaults.headline, 96);
   const name = clip(rep.name || slug, 32);
-  const [photo, w500, w700] = await Promise.all([photoDataUrl(hero.photo_url || rep.photo_url), jost500, jost700]);
+  const [photo, w500, w700] = await Promise.all([photoDataUrl(pagePhoto(blocks, rep)), jost500, jost700]);
   const badge = BADGES[rep.badge_tier];
   const headSize = headline.length > 70 ? 40 : headline.length > 45 ? 46 : 54;
 

@@ -34,19 +34,29 @@ export const REP_STYLES = `
   .rp-main > div:empty { display: none; }
   .rp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-  /* ── Hero (Billboard) ── */
-  .rp-hero { display: flex; flex-direction: column; gap: 14px; }
-  .rp-id { display: flex; align-items: flex-end; gap: 18px; margin-bottom: 14px; }
-  .rp-avatar { width: 128px; height: 160px; object-fit: cover; object-position: 50% 25%; flex-shrink: 0; display: block;
-    border: var(--rp-rule); box-shadow: 8px 8px 0 var(--pp-accent); background: var(--pp-surface-2); }
+  /* ── Profile: layout row | stack, size large | medium | small ── */
+  .rp-profile { --av-w: 90px; --av-h: 112px; --av-shadow: 6px; --name: 22px; --role: 14px; --city: 11px; --initials: 30px;
+    display: flex; align-items: flex-end; gap: 16px; }
+  .rp-profile--large  { --av-w: 128px; --av-h: 160px; --av-shadow: 8px; --name: 26px; --role: 15px; --city: 12px; --initials: 40px; gap: 18px; }
+  .rp-profile--small  { --av-w: 64px;  --av-h: 80px;  --av-shadow: 4px; --name: 19px; --role: 13px; --city: 11px; --initials: 22px; gap: 12px; align-items: center; }
+  .rp-profile--stack { flex-direction: column; align-items: center; text-align: center; gap: 16px; }
+  .rp-avatar { width: var(--av-w); height: var(--av-h); object-fit: cover; object-position: 50% 25%; flex-shrink: 0; display: block; box-sizing: border-box;
+    border: var(--rp-rule); box-shadow: var(--av-shadow) var(--av-shadow) 0 var(--pp-accent); background: var(--pp-surface-2); }
   .rp-avatar--initials { display: flex; align-items: center; justify-content: center; color: var(--pp-icon);
-    font-size: 40px; font-weight: 800; letter-spacing: -0.02em; }
+    font-size: var(--initials); font-weight: 800; letter-spacing: -0.02em; }
   .rp-id-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-bottom: 4px; }
-  .rp-city { font-size: 12px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--pp-icon); }
-  .rp-name { font-size: 26px; line-height: 1; font-weight: 700; letter-spacing: -0.02em; overflow-wrap: break-word; }
-  .rp-role { font-size: 15px; color: var(--pp-text-2); }
+  .rp-profile--stack .rp-id-text { align-items: center; padding-bottom: 0; }
+  .rp-city { font-size: var(--city); font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--pp-icon); }
+  .rp-name { font-size: var(--name); line-height: 1; font-weight: 700; letter-spacing: -0.02em; overflow-wrap: break-word; }
+  .rp-role { font-size: var(--role); color: var(--pp-text-2); }
   .rp-badge { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700;
     letter-spacing: 0.1em; text-transform: uppercase; color: var(--pp-icon); }
+  .rp-profile--stack .rp-badge { align-self: center; }
+  /* The profile sits closer to whatever follows it (hero or links). */
+  .rp-main:not(.is-editing) > div:has(> .rp-profile) + div { margin-top: -20px; }
+
+  /* ── Hero (Billboard) ── */
+  .rp-hero { display: flex; flex-direction: column; gap: 14px; }
   .rp-h1 { margin: 0; font-size: 42px; line-height: 0.95; font-weight: 800; letter-spacing: -0.035em; text-wrap: balance; overflow-wrap: break-word; }
   .rp-hi { color: var(--pp-hi-text); background: linear-gradient(transparent 60%, var(--pp-hi-swipe) 60%); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .rp-pitch { margin: 0; font-size: 18px; line-height: 1.45; color: var(--pp-text-2); }
@@ -188,7 +198,7 @@ export const REP_STYLES = `
   @media (max-width: 360px) {
     .rp-main { padding-left: 18px; padding-right: 18px; }
     .rp-stats, .rp-footer { margin-left: -18px; margin-right: -18px; padding-left: 18px; padding-right: 18px; }
-    .rp-avatar { width: 108px; height: 136px; }
+    .rp-profile--large { --av-w: 108px; --av-h: 136px; }
     .rp-h1 { font-size: 36px; }
     .rp-name { font-size: 22px; }
   }
@@ -257,6 +267,11 @@ export const REP_STYLES = `
   .ow-photo-thumb--empty { display: grid; place-items: center; color: var(--site-on-dark-2); }
   .ow-photo-fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
   .ow-photo-tools { display: inline-flex; gap: 2px; }
+  .ow-seg { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--site-dark); }
+  .ow-seg-btn { flex: 1; min-height: 42px; padding: 0 10px; border-radius: 10px; border: none; background: transparent; color: var(--site-on-dark-2);
+    font-family: var(--site-font); font-size: 15px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .ow-seg-btn:hover { color: var(--site-on-dark); }
+  .ow-seg-btn.is-on { background: var(--site-mint); color: var(--site-frame); }
   .ow-check { display: flex; align-items: center; gap: 10px; font-size: 15px; cursor: pointer; }
   .ow-check input { width: 18px; height: 18px; accent-color: var(--site-mint); }
   .ow-error { margin: 0; font-size: 14px; font-weight: 600; color: #FF9C9C; }

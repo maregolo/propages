@@ -6,7 +6,7 @@ import Button from '../components/site/Button';
 import Icon from '../components/site/icons';
 import { DOMAIN } from '../components/site/HandleField';
 import { SITE } from '../components/SiteMeta';
-import { normalizeBlocks, cleanLinks, cleanTestimonials } from '../lib/repBlocks';
+import { normalizeBlocks, cleanLinks, cleanTestimonials, pagePhoto } from '../lib/repBlocks';
 import { CONTACT_METHODS, leadContactLink } from '../lib/contact';
 
 const LEADS_PREVIEW = 3;
@@ -232,13 +232,13 @@ export default function Dashboard() {
 
 // What's left to make the page convincing. Each item opens edit mode.
 // Reads blocks through normalizeBlocks so older pages (separate profile /
-// headline / stats blocks) count the same as the merged hero.
+// headline / stats blocks) count the same as today's profile + hero.
 function finishItems(rep) {
   const blocks = normalizeBlocks(rep.blocks);
   const blockData = (type) => blocks.find(b => b.type === type)?.data || {};
   const hero = blockData('hero');
   return [
-    { key: 'photo', short: 'Photo', label: 'Add a photo', icon: 'camera', done: !!(rep.photo_url || hero.photo_url) },
+    { key: 'photo', short: 'Photo', label: 'Add a photo', icon: 'camera', done: !!pagePhoto(blocks, rep) },
     { key: 'headline', short: 'headline', label: 'Write your headline', icon: 'headline', done: !!String(hero.headline || '').trim() },
     { key: 'links', short: 'links', label: 'Add your links', icon: 'link', done: cleanLinks(blockData('links').links).length > 0 },
     { key: 'reviews', short: 'testimonial', label: 'Add a customer review', icon: 'quote', done: cleanTestimonials(blockData('testimonials').testimonials).length > 0 },
