@@ -1,10 +1,10 @@
 // Public rep page: propages.pro/<slug>
 //
 // Layout follows the "Full rep page" boards: Billboard hero → links → lead
-// form → reviews → footer, in the rep's theme pack, styled to the "Print"
-// direction (Rep Page Redesign canvas, B2). The owner gets edit mode
+// form → reviews → footer, in the rep's color pack (lib/themes.js) and page
+// style (lib/pageStyles.js; Print is the base). The owner gets edit mode
 // (click a block to edit it), a share panel with a real QR code, and a theme
-// switcher, all in app chrome.
+// picker (style + color), all in app chrome.
 //
 // Pieces:
 //   lib/repDefaults.js         industry copy + samples
@@ -12,7 +12,8 @@
 //   components/rep/blocks.js   public blocks
 //   components/rep/editors.js  inline editors
 //   components/rep/owner.js    owner tools
-//   components/rep/styles.js   CSS for all of the above
+//   components/rep/styles.js   CSS for all of the above (Print style)
+//   components/rep/pageStyleCss.js  CSS for the Portrait and Letterhead styles
 
 import Head from 'next/head';
 import Link from 'next/link';
@@ -20,16 +21,19 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { RESERVED_SLUGS } from '../lib/site';
 import { getTheme, themeToCSS, DEFAULT_THEME, THEMES } from '../lib/themes';
+import { PAGE_STYLES, pageStyleKey, lookColumns, isMissingPageStyle } from '../lib/pageStyles';
 import { getDefaults } from '../lib/repDefaults';
 import { pageUrl, previewImageUrl } from '../lib/share';
 import { normalizeBlocks, cleanLinks } from '../lib/repBlocks';
-import { PUBLIC_REP_COLUMNS as PUBLIC_FIELDS } from '../lib/repColumns';
+import { PUBLIC_REP_COLUMNS, REP_PAGE_COLUMNS } from '../lib/repColumns';
 import { renderBlock, RepFooter, SaveShare, logBlockEvent } from '../components/rep/blocks';
 import { renderEditor } from '../components/rep/editors';
 import { OwnerBar, BlockBar, AddBlock, LiveToast, WelcomeBanner, BLOCK_LABELS } from '../components/rep/owner';
 import { REP_STYLES } from '../components/rep/styles';
+import { PAGE_STYLE_CSS } from '../components/rep/pageStyleCss';
 
-function PageHead({ rep, defaults, blocks }) {
+function PageHead({ rep, defaults, blocks, pageStyle }) {
+  const { fontHref } = PAGE_STYLES[pageStyle];
   const hero = blocks.find(b => b.type === 'hero')?.data || {};
   const description = hero.pitch || defaults.pitch;
   const title = `${rep.name || 'ProPages'}${rep.title ? ` · ${rep.title}` : ''}`;
@@ -55,9 +59,9 @@ function PageHead({ rep, defaults, blocks }) {
       <meta name="twitter:title" content={title} />
       <meta name="twitter:description" content={description} />
       <meta name="twitter:image" content={image} />
-      <link rel="preconnect" href="https://fonts.googleapis.com" />
-      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-      <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400..800&display=swap" rel="stylesheet" />
+      {fontHref && <link rel="preconnect" href="https://fonts.googleapis.com" />}
+      {fontHref && <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />}
+      {fontHref && <link key="page-font" href={fontHref} rel="stylesheet" />}
     </Head>
   );
 }
@@ -85,6 +89,7 @@ function BlockPage({ initialRep }) {
   const [toastVisible, setToastVisible] = useState(false);
   const [showWelcome, setShowWelcome] = useState(false);
   const [theme, setTheme] = useState(THEMES[initialRep.accent] ? initialRep.accent : DEFAULT_THEME);
+  const [pageStyle, setPageStyle] = useState(pageStyleKey(initialRep.page_style));
 
   const defaults = getDefaults(rep.industry);
   const mode = getTheme(theme).mode;
@@ -134,9 +139,19 @@ function BlockPage({ initialRep }) {
     await supabase.from('reps').update({ blocks: prev }).eq('id', rep.id);
   }
 
-  async function handleThemeSelect(key) {
-    setTheme(key);
-    await supabase.from('reps').update({ accent: key, theme: getTheme(key).mode }).eq('id', rep.id);
+  // Style and color both show right away, then save. Put back if the save fails.
+  async function handleLookSelect(choice) {
+    const before = { accent: theme, pageStyle };
+    const show = (look) => {
+      if (look.accent) setTheme(look.accent);
+      if (look.pageStyle) setPageStyle(look.pageStyle);
+    };
+    show(choice);
+    const { error } = await supabase.from('reps').update(lookColumns(choice)).eq('id', rep.id);
+    if (error) {
+      show({ ...(choice.accent && { accent: before.accent }), ...(choice.pageStyle && { pageStyle: before.pageStyle }) });
+      window.alert('That change didn’t save. Check your connection and try again.');
+    }
   }
 
   const openEditor = (id) => setEditingIds(prev => new Set(prev).add(id));
@@ -175,16 +190,17 @@ function BlockPage({ initialRep }) {
 
   // The rep's own profile links (Links block) power the message-me buttons.
   const profileLinks = cleanLinks(blocks.find(b => b.type === 'links' && b.visible !== false)?.data?.links);
-  const ctx = { rep, defaults, isOwner, editMode: isOwner && editMode, hasForm, profileLinks };
+  const ctx = { rep, defaults, pageStyle, isOwner, editMode: isOwner && editMode, hasForm, profileLinks };
   const editing = isOwner && editMode;
 
   return (
     <>
-      <PageHead rep={rep} defaults={defaults} blocks={blocks} />
+      <PageHead rep={rep} defaults={defaults} blocks={blocks} pageStyle={pageStyle} />
       <style>{REP_STYLES}</style>
       <style>{themeToCSS(theme)}</style>
+      {PAGE_STYLE_CSS[pageStyle] && <style>{PAGE_STYLE_CSS[pageStyle]}</style>}
 
-      <div className="rp" data-mode={mode}>
+      <div className="rp" data-mode={mode} data-style={pageStyle}>
         <div className="rp-stripe" aria-hidden="true"><span /><span /><span /></div>
         {isOwner && (
           <OwnerBar
@@ -196,7 +212,8 @@ function BlockPage({ initialRep }) {
             canUndo={!!previousBlocks}
             onUndo={handleUndo}
             currentTheme={theme}
-            onThemeSelect={handleThemeSelect}
+            currentStyle={pageStyle}
+            onLookSelect={handleLookSelect}
           />
         )}
 
@@ -228,7 +245,7 @@ function BlockPage({ initialRep }) {
                 />
                 {isEditingThis
                   ? renderEditor(block, {
-                      rep, defaults, profileLinks,
+                      rep, defaults, profileLinks, pageStyle,
                       onSave: (data) => { update(block.id, { data }); closeEditor(block.id); },
                       onCancel: () => closeEditor(block.id),
                       onRepPatch: (patch) => setRep(r => ({ ...r, ...patch })),
@@ -276,7 +293,9 @@ export async function getServerSideProps({ params, req, res }) {
     return { redirect: { destination: `/${slug}`, permanent: false } };
   }
 
-  const { data, error } = await supabase.from('reps').select(PUBLIC_FIELDS.join(', ')).eq('slug', slug).maybeSingle();
+  const load = (columns) => supabase.from('reps').select(columns.join(', ')).eq('slug', slug).maybeSingle();
+  let { data, error } = await load(REP_PAGE_COLUMNS);
+  if (isMissingPageStyle(error)) ({ data, error } = await load(PUBLIC_REP_COLUMNS));
   if (error || !data) {
     res.statusCode = 404;
     return { props: { rep: null } };
@@ -289,6 +308,6 @@ export async function getServerSideProps({ params, req, res }) {
   }
 
   const rep = {};
-  for (const k of PUBLIC_FIELDS) rep[k] = data[k] ?? null;
+  for (const k of REP_PAGE_COLUMNS) rep[k] = data[k] ?? null;
   return { props: { rep } };
 }

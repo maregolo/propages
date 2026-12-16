@@ -5,12 +5,13 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabase';
-import { THEMES, getTheme } from '../../lib/themes';
+import { getTheme } from '../../lib/themes';
+import { PAGE_STYLES } from '../../lib/pageStyles';
 import { SITE_URL, DOMAIN } from '../../lib/site';
 import { pageUrl, shareMessages, offerPhrase } from '../../lib/share';
-import ThemeCard from '../site/ThemeCard';
+import LookPicker from '../site/LookPicker';
 import RepIcon from './RepIcon';
-import { generateId } from '../../lib/repBlocks';
+import { generateId, pagePhoto } from '../../lib/repBlocks';
 
 export const BLOCK_LABELS = {
   profile: 'Profile', hero: 'Hero', links: 'Links', lead_capture: 'Lead form', testimonials: 'Reviews',
@@ -228,23 +229,25 @@ function SharePanel({ rep, defaults, blocks, themeKey }) {
   );
 }
 
-function ThemePanel({ current, onSelect }) {
+function ThemePanel({ rep, blocks, currentTheme, currentStyle, onLookSelect }) {
   return (
     <div className="ow-panel">
       <h2 className="ow-panel-title">Theme</h2>
       <span className="ow-hint" style={{ marginTop: -8 }}>Changes your page right away.</span>
-      <div className="ow-themes" role="radiogroup" aria-label="Theme">
-        {Object.entries(THEMES).map(([key, t]) => (
-          <ThemeCard key={key} id={key} theme={t} checked={current === key} onSelect={onSelect} name="page-theme" />
-        ))}
-      </div>
+      <LookPicker
+        name="page"
+        accent={currentTheme}
+        pageStyle={currentStyle}
+        onSelect={onLookSelect}
+        hasPhoto={!!pagePhoto(blocks, rep)}
+      />
     </div>
   );
 }
 
 // ── Menu (fab when viewing, top bar when editing) ────────────────────────────
 
-export function OwnerBar({ rep, defaults, blocks, editMode, onToggleEdit, canUndo, onUndo, currentTheme, onThemeSelect }) {
+export function OwnerBar({ rep, defaults, blocks, editMode, onToggleEdit, canUndo, onUndo, currentTheme, currentStyle, onLookSelect }) {
   const [open, setOpen] = useState(false);
   const [panel, setPanel] = useState(null);
   const ref = useRef(null);
@@ -257,7 +260,7 @@ export function OwnerBar({ rep, defaults, blocks, editMode, onToggleEdit, canUnd
         <button type="button" className="ow-menu-item" onClick={() => setPanel(null)}><RepIcon name="arrowLeft" size={20} />Back</button>
       )}
       {panel === 'share' && <SharePanel rep={rep} defaults={defaults} blocks={blocks} themeKey={currentTheme} />}
-      {panel === 'theme' && <ThemePanel current={currentTheme} onSelect={onThemeSelect} />}
+      {panel === 'theme' && <ThemePanel rep={rep} blocks={blocks} currentTheme={currentTheme} currentStyle={currentStyle} onLookSelect={onLookSelect} />}
       {!panel && (
         <>
           {!editMode && (
@@ -269,7 +272,7 @@ export function OwnerBar({ rep, defaults, blocks, editMode, onToggleEdit, canUnd
             <RepIcon name="qr" size={20} /><span>Share &amp; QR code<small>Link, QR, card, ready-to-send texts</small></span>
           </button>
           <button type="button" className="ow-menu-item" onClick={() => setPanel('theme')}>
-            <RepIcon name="palette" size={20} /><span>Theme<small>{THEMES[currentTheme]?.label || 'Slate'}</small></span>
+            <RepIcon name="palette" size={20} /><span>Theme<small>{PAGE_STYLES[currentStyle].label} · {getTheme(currentTheme).label}</small></span>
           </button>
           <div className="ow-menu-sep" />
           <Link className="ow-menu-item" href="/dashboard"><RepIcon name="inbox" size={20} />My leads</Link>

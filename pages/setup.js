@@ -2,12 +2,13 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../lib/supabase';
 import { uploadImage, ImageError } from '../lib/imageUpload';
-import { THEMES, getTheme, DEFAULT_THEME } from '../lib/themes';
+import { getTheme, DEFAULT_THEME } from '../lib/themes';
+import { PAGE_STYLES, DEFAULT_PAGE_STYLE, suggestPageStyle, lookColumns, isMissingPageStyle } from '../lib/pageStyles';
 import AppShell, { AppLoading, Intro, Alert } from '../components/site/AppShell';
 import Button from '../components/site/Button';
 import Field from '../components/site/Field';
 import Icon from '../components/site/icons';
-import ThemeCard from '../components/site/ThemeCard';
+import LookPicker from '../components/site/LookPicker';
 import { buildDefaultBlocks } from '../lib/repBlocks';
 import { DOMAIN } from '../components/site/HandleField';
 import { RESERVED_SLUGS } from '../lib/site';
@@ -39,8 +40,11 @@ export default function Setup() {
   const [photo,          setPhoto]          = useState(null);
   const [photoPreview,   setPhotoPreview]   = useState(null);
 
-  // Step 2 field (theme)
+  // Step 2 fields (theme = style + color). Step 1 sets a starting style by industry.
   const [accent, setAccent] = useState(DEFAULT_THEME);
+  const [pageStyle, setPageStyle] = useState(DEFAULT_PAGE_STYLE);
+  const [hasPhoto, setHasPhoto] = useState(false);
+  const startingStyle = suggestPageStyle(industry, hasPhoto);
 
   // Step 3 fields
   const [instagram,  setInstagram]  = useState('');
@@ -248,21 +252,24 @@ export default function Setup() {
 
     setSaving(false);
     setSavedSlug(slug);
+    setHasPhoto(!!photo_url);
+    setPageStyle(suggestPageStyle(industry, !!photo_url));
     setStep(2);
   }
 
-  async function handleThemeSubmit() {
+  // Skipping still saves the starting style for their industry, and never blocks setup.
+  async function handleThemeSubmit(skip) {
     setError('');
     setSaving(true);
 
-    const { error: themeError } = await supabase
-      .from('reps')
-      .update({ accent, theme: getTheme(accent).mode })
-      .eq('slug', savedSlug);
+    const save = (look) => supabase.from('reps').update(lookColumns(look)).eq('slug', savedSlug);
+    let { error: themeError } = await save(skip ? { accent: DEFAULT_THEME, pageStyle: startingStyle } : { accent, pageStyle });
+    // Until the page_style column exists, save the color rather than stopping setup.
+    if (isMissingPageStyle(themeError)) ({ error: themeError } = await save({ accent: skip ? DEFAULT_THEME : accent }));
 
     setSaving(false);
 
-    if (themeError) {
+    if (themeError && !skip) {
       setError(themeError.message || 'Something went wrong. Please try again.');
       return;
     }
@@ -440,21 +447,23 @@ export default function Setup() {
           <>
             <Intro title="Pick your style.">Choose a look. You can change it anytime.</Intro>
             {live}
-            <fieldset className="site-fieldset">
-              <legend className="sr-only" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Theme</legend>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
-                {Object.entries(THEMES).map(([key, t]) => (
-                  <ThemeCard key={key} id={key} theme={t} checked={accent === key} onSelect={setAccent} />
-                ))}
-              </div>
-            </fieldset>
+            <LookPicker
+              name="setup"
+              accent={accent}
+              pageStyle={pageStyle}
+              hasPhoto={hasPhoto}
+              onSelect={(choice) => {
+                if (choice.accent) setAccent(choice.accent);
+                if (choice.pageStyle) setPageStyle(choice.pageStyle);
+              }}
+            />
             <Alert error={error} />
             <div className="site-stack">
-              <Button type="button" size="app" block disabled={saving} arrow={!saving} onClick={handleThemeSubmit}>
+              <Button type="button" size="app" block disabled={saving} arrow={!saving} onClick={() => handleThemeSubmit(false)}>
                 {saving ? 'Saving…' : 'Next: add your links'}
               </Button>
-              <Button type="button" variant="line-dark" block disabled={saving} onClick={() => { setError(''); setStep(3); }}>
-                Skip, use {getTheme(DEFAULT_THEME).label} for now
+              <Button type="button" variant="line-dark" block disabled={saving} onClick={() => handleThemeSubmit(true)}>
+                Skip, use {PAGE_STYLES[startingStyle].label} in {getTheme(DEFAULT_THEME).label} for now
               </Button>
             </div>
           </>
