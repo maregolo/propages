@@ -346,7 +346,6 @@ export const REP_STYLES = `
     color: var(--site-on-dark); font-family: var(--site-font); font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none;
     display: inline-flex; align-items: center; gap: 6px; }
   .ow-chipbtn:hover { border-color: var(--site-mint); color: var(--site-mint); }
-  .ow-themes { display: flex; flex-direction: column; gap: 10px; }
 
   /* Toast + welcome */
   .ow-toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 300; width: min(calc(100% - 24px), 440px);

@@ -58,7 +58,7 @@ function Segmented({ label, value, options, onChange }) {
   );
 }
 
-export function ProfileEditor({ block, rep, onSave, onCancel, onRepPatch }) {
+export function ProfileEditor({ block, rep, pageStyle, onSave, onCancel, onRepPatch }) {
   const d = block.data || {};
   const [name, setName] = useState(rep.name || '');
   const [title, setTitle] = useState(rep.title || '');
@@ -112,13 +112,16 @@ export function ProfileEditor({ block, rep, onSave, onCancel, onRepPatch }) {
           <input className="ow-input" type="file" accept="image/*" onChange={e => setPhoto(e.target.files?.[0] || null)} style={{ paddingTop: 12 }} />
         </Field>
       </div>
-      <div className="ow-group">
-        <span className="ow-group-title">Look</span>
-        <Segmented label="Layout" value={layout} onChange={setLayout}
-          options={[['row', 'Side by side', 'profileRow'], ['stack', 'Centered', 'profileStack']]} />
-        <Segmented label="Size" value={size} onChange={setSize}
-          options={[['large', 'Large'], ['medium', 'Medium'], ['small', 'Small']]} />
-      </div>
+      {/* Portrait and Letterhead set their own photo size and placement. */}
+      {pageStyle === 'print' && (
+        <div className="ow-group">
+          <span className="ow-group-title">Look</span>
+          <Segmented label="Layout" value={layout} onChange={setLayout}
+            options={[['row', 'Side by side', 'profileRow'], ['stack', 'Centered', 'profileStack']]} />
+          <Segmented label="Size" value={size} onChange={setSize}
+            options={[['large', 'Large'], ['medium', 'Medium'], ['small', 'Small']]} />
+        </div>
+      )}
     </Shell>
   );
 }
